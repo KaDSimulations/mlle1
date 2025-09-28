@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jeu de Quiz – Français A2 (Enfants)</title>
+  <style>
+    :root{ --bg:#f7f9fc; --card:#ffffff; --text:#1f2937; --muted:#6b7280; --accent:#2563eb; --accent2:#22c55e; --danger:#ef4444; }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Ubuntu,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    .wrap{max-width:960px;margin:0 auto;padding:24px}
+    header{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-bottom:16px}
+    h1{font-size:clamp(20px,3vw,30px);margin:0}
+    .card{background:var(--card);border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.07);padding:20px}
+    .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+    button{border:none;border-radius:12px;padding:12px 16px;font-weight:600;cursor:pointer}
+    .primary{background:var(--accent);color:white}
+    .ghost{background:#eef2ff;color:#1e3a8a}
+    .success{background:var(--accent2);color:white}
+    .danger{background:var(--danger);color:white}
+    .row{display:flex;gap:16px;flex-wrap:wrap}
+    .col{flex:1 1 280px}
+    .level-tag{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;background:#e5e7eb;color:#111827}
+    .q{font-size:20px;margin:0 0 12px}
+    .answers{display:grid;grid-template-columns:1fr;gap:10px}
+    .answers button{background:#f3f4f6;color:#111827;text-align:left;border:2px solid transparent}
+    .answers button:hover{border-color:#c7d2fe}
+    .answers button.correct{background:#dcfce7;border-color:#16a34a}
+    .answers button.wrong{background:#fee2e2;border-color:#ef4444}
+    .meta{display:flex;justify-content:space-between;align-items:center;color:var(--muted);margin-top:8px}
+    progress{width:100%;height:14px}
+    .hidden{display:none}
+    footer{margin-top:20px;color:var(--muted);font-size:14px}
+    .badge{padding:4px 8px;border-radius:8px;background:#e0f2fe;color:#075985;font-weight:700}
+    /* Sticker */
+    .sticker-area{margin-top:12px;padding-top:12px;border-top:2px dashed #c7d2fe}
+    .sticker-preview{display:grid;place-items:center;min-height:220px}
+    .sticker-preview svg{max-width:280px;height:auto}
+    /* Countdown overlay */
+    .countdown{position:fixed;inset:0;display:grid;place-items:center;background:rgba(15,23,42,.6);z-index:1000}
+    .countdown-card{background:#ffffff;border-radius:20px;padding:24px 28px;box-shadow:0 10px 30px rgba(0,0,0,.2);text-align:center;min-width:260px;animation:cardAppear .25s ease-out}
+    .countdown-title{font-weight:800;margin-bottom:6px}
+    .countdown-sub{color:#6b7280;margin-bottom:10px}
+    .countdown-num{font-size:56px;font-weight:900;display:block}
+    /* Animations */
+    @keyframes popIn{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+    @keyframes glowPulse{0%,100%{text-shadow:0 0 0 rgba(37,99,235,0)}50%{text-shadow:0 0 18px rgba(37,99,235,.45)}}
+    @keyframes cardAppear{0%{transform:translateY(8px);opacity:0}100%{transform:translateY(0);opacity:1}}
+    .countdown-num.animate{animation:popIn .5s ease-out both, glowPulse 1.2s ease-in-out infinite}
+    /* Ensure overlay hidden wins over .countdown display */
+    .countdown.hidden{display:none !important; pointer-events:none !important}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🎉 Jeu de Quiz – Français A2 (Enfants)</h1>
+      <div class="controls">
+        <button id="btnStart" class="primary">Commencer une nouvelle partie</button>
+        <button id="btnHow" class="ghost">Comment jouer ?</button>
+      </div>
+    </header>
+
+    <div class="card" id="screenIntro">
+      <p>Bienvenue ! Ce jeu propose <strong>3 niveaux</strong>. À chaque partie, tu reçois <strong>10 questions par niveau</strong> (30 au total) choisies au hasard parmi une grande banque de questions A2 (plus de 100 !). Chaque question a <strong>4 réponses</strong> et une seule est correcte. Bonne chance ! 🌟</p>
+      <ul>
+        <li><span class="level-tag">Niveau 1</span> – vocabulaire du quotidien, présent simple.</li>
+        <li><span class="level-tag">Niveau 2</span> – futur proche, passé composé, comparatifs.</li>
+        <li><span class="level-tag">Niveau 3</span> – pronoms, négation, partitif, compréhension courte.</li>
+      </ul>
+      <p class="muted"><em>Règles strictes :</em> tu dois faire <strong>10/10</strong> pour passer au niveau suivant. Si tu te trompes, tu recommences au niveau 1 (début du jeu).</p>
+    </div>
+
+    <div class="card hidden" id="screenGame">
+      <div class="row">
+        <div class="col">
+          <div class="meta"><div>🧩 <span id="levelTag" class="level-tag"></span></div><div>Question <span id="qNum">1</span>/10</div></div>
+          <h2 id="question" class="q"></h2>
+          <div id="answers" class="answers"></div>
+        </div>
+        <div class="col">
+          <div class="meta"><span>Score total</span><span id="scoreBadge" class="badge">0</span></div>
+          <progress id="progress" value="0" max="10"></progress>
+          <div id="feedback" style="margin-top:12px;min-height:24px"></div>
+          <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+            <button id="btnNext" class="primary" disabled>Suivant ▶</button>
+            <button id="btnQuit" class="danger">Quitter</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card hidden" id="screenLevelEnd">
+      <h2>Fin du <span id="levelName"></span> 🎯</h2>
+      <p>Tu as obtenu <strong><span id="levelScore"></span>/10</strong> pour ce niveau.</p>
+      <div id="stickerArea" class="sticker-area hidden">
+        <p class="sticker-msg">🎁 Tu as gagné un autocollant à imprimer !</p>
+        <div id="stickerPreview" class="sticker-preview"></div>
+        <button id="btnPrintSticker" class="ghost">🖨️ Imprimer l'autocollant</button>
+      </div>
+      <button id="btnLevelContinue" class="success">Continuer au niveau suivant</button>
+    </div>
+
+    <div class="card hidden" id="screenFinal">
+      <h2>Bravo, c'est terminé ! 🏁</h2>
+      <p>Score final : <strong><span id="finalScore"></span>/30</strong> (<span id="finalPct"></span>%).</p>
+      <p id="finalMsg"></p>
+      <button id="btnRestart" class="primary">Rejouer</button>
+    </div>
+
+    <footer>
+      Fait pour l'entraînement A2. Conseils : lis bien la question, élimine les réponses impossibles, puis choisis.
+    </footer>
+  </div>
+
+  <!-- Restart countdown overlay -->
+  <div id="countdownOverlay" class="countdown hidden" aria-live="polite" role="status">
+    <div class="countdown-card">
+      <div class="countdown-title">❌ Mauvaise réponse</div>
+      <div class="countdown-sub">Recommence au niveau 1 dans</div>
+      <div id="countdownNum" class="countdown-num">3</div>
+    </div>
+  </div>
+
+<script>
+// --- Banque de questions (>= 120) ---
+// Structure: { q: "", options: ["", "", "", ""], correct: 0..3 }
+// Réparties par niveaux: L1, L2, L3
+
+const L1 = [
+  {q:"Comment t'appelles-tu ?", options:["Je m'appelle Paris.","Je m'appelle Marie.","Je m'appelle demain.","Je m'appelle vite."], correct:1},
+  {q:"Quel âge as-tu ?", options:["J'ai bleu ans.","J'ai quinze ans.","Je suis quinze.","Je vais quinze."], correct:1},
+  {q:"Quelle est la bonne salutation du matin ?", options:["Bonsoir","Bonne nuit","Bonjour","Salut, à demain"], correct:2},
+  {q:"Choisis l'article: ___ école", options:["le","la","les","des"], correct:1},
+  {q:"Le contraire de 'grand' est...", options:["petit","vite","fort","chaud"], correct:0},
+  {q:"Quel jour vient après lundi ?", options:["Dimanche","Mardi","Jeudi","Samedi"], correct:1},
+  {q:"De quelle couleur est l'herbe ?", options:["Rouge","Bleue","Verte","Noire"], correct:2},
+  {q:"Tu vas à l'école en...", options:["chaise","bus","lit","table"], correct:1},
+  {q:"'Merci' →", options:["Pardon","De rien","Bonjour","S'il te plaît"], correct:1},
+  {q:"Choisis la bonne phrase.", options:["Je manges une pomme.","Je mange une pomme.","Je mange un pommes.","Je manges un pomme."], correct:1},
+  {q:"Il fait très chaud. Nous buvons...", options:["un pull","de l'eau","une écharpe","des gants"], correct:1},
+  {q:"La mère de ma mère est ma...", options:["tante","cousine","grand-mère","soeur"], correct:2},
+  {q:"Quel animal miaule ?", options:["Le chien","Le chat","Le cheval","La vache"], correct:1},
+  {q:"Où achète-t-on du pain ?", options:["À la boucherie","À la boulangerie","Au cinéma","À la pharmacie"], correct:1},
+  {q:"'Je n'aime pas' signifie...", options:["j'adore","je déteste","je danse","je dors"], correct:1},
+  {q:"Complète: Il ___ au foot le samedi.", options:["joue","jouent","jouons","jouez"], correct:0},
+  {q:"Quelle heure est-il ? Il est 15:00.", options:["Il est trois heures.","Il est cinq heures.","Il est midi.","Il est minuit."], correct:0},
+  {q:"Le pluriel de 'un livre' est...", options:["des livres","les livre","des livrès","un livres"], correct:0},
+  {q:"Où dors-tu ?", options:["Dans la cuisine","Dans la salle de bain","Dans le salon","Dans la chambre"], correct:3},
+  {q:"On met les chaussures sur...", options:["les mains","les pieds","la tête","les oreilles"], correct:1},
+  {q:"Quel est le bon impératif: (tu) ___ la porte !", options:["ferme","fermes","fermer","fermée"], correct:0},
+  {q:"Choisis: J'___ une orange.", options:["ai","es","sommes","êtes"], correct:0},
+  {q:"Le féminin de 'petit' est...", options:["petits","petites","petite","petit"], correct:2},
+  {q:"Nous ___ français.", options:["parle","parlent","parlons","parlez"], correct:2},
+  {q:"Tu prends le petit-___ le matin.", options:["midi","repas","déjeuner","dîner"], correct:2},
+  {q:"Quel objet sert à écrire ?", options:["Stylo","Fourchette","Chaussure","Assiette"], correct:0},
+  {q:"Quelle saison fait froid et neige ?", options:["L'été","Le printemps","L'automne","L'hiver"], correct:3},
+  {q:"Le contraire de 'lentement' est...", options:["doucement","vite","hier","loin"], correct:1},
+  {q:"Complète: Elles ___ à la musique.", options:["écoute","écoutes","écoutent","écoutons"], correct:2},
+  {q:"Quel verbe: Je ___ la télé.", options:["nager","regarder","marcher","tomber"], correct:1},
+  {q:"Où va-t-on pour nager ?", options:["La poste","La piscine","La gare","La banque"], correct:1},
+  {q:"Un synonyme de 'heureux' est...", options:["content","fâché","triste","fatigué"], correct:0},
+  {q:"Combien font 2 + 3 ?", options:["4","5","6","7"], correct:1},
+  {q:"Choisis l'article: ___ eau.", options:["le","la","l'","les"], correct:2},
+  {q:"Tu mets un manteau parce qu'il...", options:["pleut","court","parle","écoute"], correct:0},
+  {q:"Quel est le bon ordre ?", options:["pomme je mange une","je une pomme mange","je mange une pomme","mange je une pomme"], correct:2},
+  {q:"Quel transport est le plus rapide ?", options:["le vélo","l'avion","le bateau","la trottinette"], correct:1},
+  {q:"Le pluriel de 'un animal' est...", options:["des animals","des animaux","des animau","les animal"], correct:1},
+  {q:"Choisis: Ils ___ au collège.", options:["va","vais","allons","vont"], correct:3},
+  {q:"'Toujours' veut dire...", options:["jamais","parfois","souvent","tout le temps"], correct:3},
+  {q:"Complète: J'habite ___ Paris.", options:["au","en","à","chez"], correct:2},
+  {q:"Quel fruit est jaune et long ?", options:["Pomme","Banane","Raisin","Orange"], correct:1}
+];
+
+const L2 = [
+  {q:"Nous allons ___ un film ce soir (futur proche).", options:["regarder","regardé","regardons","regarde"], correct:0},
+  {q:"Hier, j'___ au parc (passé composé).", options:["ai allé","suis allé(e)","avais aller","étais allant"], correct:1},
+  {q:"Choisis le comparatif: Paul est ___ que Léa.", options:["plus grand","le plus grand","aussi le grand","très grand"], correct:0},
+  {q:"On achète des médicaments à...", options:["la librairie","la pharmacie","la mairie","la cave"], correct:1},
+  {q:"Le contraire de 'facile' est...", options:["rapide","difficile","court","cher"], correct:1},
+  {q:"Tu peux ___ la fenêtre, s'il te plaît ?", options:["ouvrir","ouvert","ouverture","ouvres"], correct:0},
+  {q:"Je préfère le thé ___ le café.", options:["par","à","dans","chez"], correct:1},
+  {q:"Demain, ils ___ leurs grands-parents.", options:["visiter","vont visiter","visitent","visité"], correct:1},
+  {q:"Il a ___ une lettre hier.", options:["écrire","écrira","écrit","écrivait"], correct:2},
+  {q:"Nous ___ en France l'année dernière.", options:["avons voyagé","allons voyager","voyageons","voyager"], correct:0},
+  {q:"Choisis: Elle ___ la musique depuis deux heures.", options:["écoute","a écouté","écoutait","va écouter"], correct:0},
+  {q:"Quel est le bon pronom: Tu parles à <em>tes amis</em>. Tu parles à ___ .", options:["eux","leur","les","toi"], correct:0},
+  {q:"Il faut prendre le bus numéro 3 pour aller au...", options:["parc","médecin","marcher","manger"], correct:0},
+  {q:"'Parce que' exprime...", options:["une cause","un but","une comparaison","une quantité"], correct:0},
+  {q:"Quelle phrase est correcte ?", options:["Je suis allé à la plage demain.","Je vais à la plage hier.","Je suis allé à la plage hier.","J'allais hier à la plage demain."], correct:2},
+  {q:"On doit ___ avant de traverser la rue.", options:["danser","regarder","manger","chanter"], correct:1},
+  {q:"Ils ont ___ leurs devoirs.", options:["fais","fait","faisait","faisons"], correct:1},
+  {q:"Je ne mange pas ___ viande.", options:["le","des","de","du"], correct:2},
+  {q:"Quelle est la bonne question ?", options:["Où tu habites ?","Où habites-tu ?","Où habite tu ?","Où habites tu?"], correct:1},
+  {q:"Choisis: Nous prenons le déjeuner ___ midi.", options:["en","au","à","chez"], correct:2},
+  {q:"Quel moyen de transport coûte le moins souvent ?", options:["Le taxi","Le métro","L'avion","La fusée"], correct:1},
+  {q:"Il a mal à la tête. Il doit...", options:["dormir tard","boire de l'eau et se reposer","manger des bonbons","courir vite"], correct:1},
+  {q:"Complète: Elles ___ déjà rentrées.", options:["sont","ont","étaient","seront"], correct:0},
+  {q:"'Depuis' exprime...", options:["une durée commencée dans le passé","un futur lointain","une obligation","un conseil"], correct:0},
+  {q:"Choisis: Je vais ___ supermarché.", options:["au","en","à la","aux"], correct:0},
+  {q:"Quel est l'adverbe de 'rapide' ?", options:["rapidement","rapider","rapide-ment","vite-ment"], correct:0},
+  {q:"On met le sucre dans...", options:["la salade","le café","les frites","la soupe froide"], correct:1},
+  {q:"Paul a ___ son livre sur la table.", options:["mis","met","mettre","mets"], correct:0},
+  {q:"Laquelle est une profession ?", options:["pâtissier","pâtisserie","pâtisser","pâte"], correct:0},
+  {q:"Elle a ___ la porte avant de sortir.", options:["fermer","fermée","fermé","fermant"], correct:2},
+  {q:"Nous allons ___ une fête samedi.", options:["faire","faisons","fait","fais"], correct:0},
+  {q:"Quel est le féminin de 'acteur' ?", options:["acteuse","actrice","acteurre","acteure"], correct:1},
+  {q:"'Moins que' sert à...", options:["comparer","raconter","ordonner","saluer"], correct:0},
+  {q:"Choisis: J'ai pris le bus ___ il pleuvait.", options:["et","mais","parce que","donc"], correct:2},
+  {q:"Le serveur travaille dans...", options:["un musée","un restaurant","une gare","une école"], correct:1},
+  {q:"On achète un billet à...", options:["la gare","la forêt","la plage","la cave"], correct:0},
+  {q:"'Tout de suite' signifie...", options:["plus tard","immédiatement","rarement","parfois"], correct:1},
+  {q:"Complète: Ils ___ finir le projet demain (futur proche).", options:["vont","allent","sont","ont"], correct:0},
+  {q:"Quel pronom: Je parle à <em>ma sœur</em> → Je lui parle. Ici 'lui' remplace...", options:["un lieu","une chose","une personne","un verbe"], correct:2},
+  {q:"Un repas typique en France comprend...", options:["entrée, plat, dessert","seulement dessert","quatre petits-déjeuners","fromage uniquement"], correct:0}
+];
+
+const L3 = [
+  {q:"Choisis la négation correcte: Je ___ mange de viande.", options:["ne...pas","ne...plus","ne...jamais","ne...rien"], correct:0},
+  {q:"Partitif: Je bois ___ lait.", options:["du","de la","des","de"], correct:0},
+  {q:"Remplace par un pronom: Tu vois <em>le film</em> ? Oui, je ___ vois.", options:["le","lui","y","en"], correct:0},
+  {q:"Complète: Nous ___ levons tôt le lundi.", options:["nous","se","nous nous","nous nous sommes"], correct:2},
+  {q:"Choisis: Il y a ___ pommes sur la table (quantité).", options:["beaucoup de","beaucoup des","très de","plus de la"], correct:0},
+  {q:"Accord: Elles sont ___ (content).", options:["content","contents","contente","contentes"], correct:3},
+  {q:"'Y' remplace souvent...", options:["une personne","un lieu","un adjectif","un verbe"], correct:1},
+  {q:"'En' remplace...", options:["un lieu introduit par à","un complément de quantité/de + nom","un pronom sujet","un adjectif"], correct:1},
+  {q:"Temps: Hier soir, nous ___ un dessin animé.", options:["regardons","avons regardé","regarderons","regardions"], correct:1},
+  {q:"Impératif: ___ tes devoirs !", options:["Faites","Fais","Faisons","Faisaient"], correct:1},
+  {q:"Choisis la bonne phrase.", options:["Je ne rien comprends.","Je ne comprends rien.","Je comprends ne rien.","Je rien ne comprends."], correct:1},
+  {q:"Question avec inversion: Tu viens ? → ___ ?", options:["Viens-tu","Tu viens-tu","Vient-tu","Viens tu"], correct:0},
+  {q:"Prépositions: Je vais ___ Italie en été.", options:["au","en","à la","aux"], correct:1},
+  {q:"Complète: Ils se sont ___ (lever) tard.", options:["lever","levé","levés","levées"], correct:2},
+  {q:"Lecture: 'La bibliothèque est fermée le lundi.' On peut y aller le lundi ?", options:["Oui","Non","Seulement le matin","Seulement le soir"], correct:1},
+  {q:"Vocabulaire: 'prêt' signifie...", options:["loin","délicieux","éloigné","préparé"], correct:3},
+  {q:"Synonyme: 'rapidement' =", options:["vite","jamais","bien","toujours"], correct:0},
+  {q:"Condition simple: S'il pleut, nous ___ à la maison.", options:["restons","restera","resté","reste"], correct:0},
+  {q:"Pronoms COD/COI: Je donne le livre à Paul → Je ___ donne le livre.", options:["lui","le","y","en"], correct:0},
+  {q:"Partitif: Tu veux ___ eau ?", options:["de l'","du","de la","des"], correct:0},
+  {q:"Comparatif: Cette histoire est ___ intéressante que l'autre.", options:["plus","la plus","très","trop"], correct:0},
+  {q:"Lexique: On met la nourriture dans le...", options:["frigo","micro","fourchette","verre"], correct:0},
+  {q:"Choisis: Nous n'avons ___ temps.", options:["pas de","pas du","pas des","rien de"], correct:0},
+  {q:"Temps: Demain, elle ___ à la patinoire.", options:["va aller","est allée","allait","allée"], correct:0},
+  {q:"Lecture: 'Interdit de courir' signifie...", options:["il faut courir","on ne peut pas courir","on peut courir vite","il faut marcher vite"], correct:1},
+  {q:"Préposition: Il habite ___ troisième étage.", options:["à","au","en","sur"], correct:2},
+  {q:"Choisis: Elles ___ peur des araignées.", options:["a","as","ont","sommes"], correct:2},
+  {q:"Impératif négatif: Ne ___ pas tard !", options:["vient","venez","viens","viens-tu"], correct:2},
+  {q:"Accord du participe: Elles sont ___ (arriver).", options:["arrivé","arrivées","arrivés","arrivée"], correct:1},
+  {q:"Pronoms: Je pense à mes vacances. J'___ pense.", options:["y","en","le","lui"], correct:0},
+  {q:"Choisis: Il n'y a ___ sucre.", options:["aucun","aucune","pas de","rien"], correct:2},
+  {q:"Lexique: 'prêter' veut dire...", options:["garder","donner pour un temps","jeter","acheter"], correct:1},
+  {q:"Temps: Nous ___ pendant que vous dormiez.", options:["jouons","jouions","avons joué","jouerons"], correct:2},
+  {q:"Connecteur: 'donc' exprime...", options:["la cause","la conséquence","l'opposition","le temps"], correct:1},
+  {q:"Lecture: 'Ouvert de 9h à 12h' signifie...", options:["fermé le matin","ouvert le matin","ouvert la nuit","fermé à 9h"], correct:1},
+  {q:"Pronoms: Tu veux du gâteau ? Oui, j'___ veux.", options:["en","y","le","lui"], correct:0},
+  {q:"Négation: Il n'y a ___ personne ici.", options:["rien","jamais","aucune",""], correct:2},
+  {q:"Choisis: Nous avons besoin ___ stylo.", options:["du","de","des","d'un"], correct:3},
+  {q:"Préposition: Je vais ___ médecin.", options:["au","chez","à","en"], correct:1},
+  {q:"Partitif: Elle mange ___ fraises.", options:["des","de la","du","de l'"], correct:0},
+  {q:"Conjugaison: Ils ___ (venir) ce soir.", options:["viennent","viens","venons","vient"], correct:0},
+  {q:"Accord: Ces chaussures sont trop ___.", options:["petit","petite","petits","petites"], correct:3}
+];
+
+// Ajout de quelques questions supplémentaires
+L1.push(
+  {q:"Complète: J'___ un chien.", options:["ai","es","suis","ont"], correct:0},
+  {q:"Quel est le mois après mars ?", options:["mai","janvier","avril","juin"], correct:2},
+  {q:"Le soleil se lève le...", options:["matin","soir","nuit","midi"], correct:0},
+  {q:"Quelle boisson est chaude ?", options:["le jus","le thé","l'eau","le soda"], correct:1}
+);
+L2.push(
+  {q:"Passé composé: Nous ___ au musée.", options:["avons allé","sommes allés","allions","irons"], correct:1},
+  {q:"Futur proche: Je ___ mes amis cet après-midi.", options:["voir","ai vu","vais voir","verrai"], correct:2}
+);
+L3.push(
+  {q:"Pronoms: Tu t'intéresses à la musique ? Oui, je m'___ intéresse.", options:["en","y","le","lui"], correct:1},
+  {q:"Partitif/Négation: Je ne bois pas ___ café.", options:["du","de","des","de la"], correct:1}
+);
+
+const TOTAL_BANK = L1.length + L2.length + L3.length;
+
+// --- Mécanique du jeu ---
+const $ = (sel) => document.querySelector(sel);
+const intro = $('#screenIntro');
+const game = $('#screenGame');
+const levelEnd = $('#screenLevelEnd');
+const final = $('#screenFinal');
+
+const levelNames = {1: 'Niveau 1', 2: 'Niveau 2', 3: 'Niveau 3'};
+let currentLevel = 1;
+let levelQuestions = [];
+let qIndex = 0;
+let score = 0;
+let scoreThisLevel = 0;
+const SUCCESS_THRESHOLD = 10; // 10/10 requis pour avancer
+const RESTART_MODE = 'game'; // redémarre au niveau 1 à la moindre erreur
+let isRestarting = false; // évite les doubles redémarrages
+
+function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+function pickTenFrom(levelArr){ const copy=[...levelArr]; shuffle(copy); return copy.slice(0,10); }
+
+function startLevel(lv){
+  hideCountdownOverlay();
+  currentLevel = lv; qIndex = 0; scoreThisLevel = 0;
+  levelQuestions = pickTenFrom(lv===1?L1:lv===2?L2:L3);
+  $('#levelTag').textContent = levelNames[lv];
+  $('#qNum').textContent = 1;
+  $('#progress').value = 0; $('#progress').max = 10;
+  $('#feedback').textContent = '';
+  $('#btnNext').disabled = true;
+  renderQuestion();
+}
+
+function renderQuestion(){
+  const item = levelQuestions[qIndex];
+  $('#question').innerHTML = item.q;
+  const container = $('#answers'); container.innerHTML = '';
+  item.options.forEach((opt,idx)=>{
+    const btn = document.createElement('button');
+    btn.textContent = opt.replace(/<[^>]+>/g,'');
+    onPress(btn, ()=>handleAnswer(idx,btn));
+    container.appendChild(btn);
+  });
+}
+
+function restartAfterWrong(){
+  if(isRestarting) return; isRestarting = true;
+  $('#btnNext').disabled = true;
+  Array.from(document.querySelectorAll('#answers button')).forEach(b=>b.disabled=true);
+  const note = RESTART_MODE==='game'?"On recommence au niveau 1 !":"On recommence ce niveau !";
+  $('#feedback').textContent = '❌ Mauvaise réponse. '+note;
+  const doRestart = () => {
+    hideCountdownOverlay();
+    if(RESTART_MODE==='game'){
+      intro.classList.add('hidden'); levelEnd.classList.add('hidden'); final.classList.add('hidden');
+      game.classList.remove('hidden'); resetAll(); startLevel(1);
+    } else {
+      game.classList.remove('hidden'); startLevel(currentLevel);
+    }
+    isRestarting = false;
+  };
+  showCountdown(3, doRestart);
+}
+
+function handleAnswer(idx,btn){
+  const item = levelQuestions[qIndex];
+  const buttons = Array.from(document.querySelectorAll('#answers button'));
+  buttons.forEach(b=>b.disabled = true);
+  if(idx===item.correct){
+    btn.classList.add('correct'); score++; scoreThisLevel++; updateScoreUI();
+    $('#feedback').textContent = '✅ Bonne réponse !';
+    $('#btnNext').disabled = false;
+  } else {
+    btn.classList.add('wrong');
+    buttons[item.correct].classList.add('correct');
+    restartAfterWrong();
+  }
+}
+
+function nextQuestion(){
+  qIndex++; $('#progress').value = qIndex;
+  if(qIndex>=10){
+    game.classList.add('hidden'); levelEnd.classList.remove('hidden');
+    $('#levelName').textContent = levelNames[currentLevel];
+    $('#levelScore').textContent = scoreThisLevel;
+    const success = scoreThisLevel >= SUCCESS_THRESHOLD;
+    renderLevelSticker(currentLevel, scoreThisLevel, success);
+    if(!success){ setTimeout(()=>{ levelEnd.classList.add('hidden'); game.classList.remove('hidden'); startLevel(currentLevel); },1200); }
+  } else {
+    $('#qNum').textContent = qIndex+1; $('#feedback').textContent=''; $('#btnNext').disabled=true; renderQuestion();
+  }
+}
+
+function continueOrFinish(){
+  if(scoreThisLevel < SUCCESS_THRESHOLD){
+    alert("Tu dois obtenir 10/10 pour avancer. Le niveau recommence.");
+    levelEnd.classList.add('hidden'); game.classList.remove('hidden'); startLevel(currentLevel); return;
+  }
+  levelEnd.classList.add('hidden');
+  if(currentLevel<3){ game.classList.remove('hidden'); startLevel(currentLevel+1); }
+  else {
+    final.classList.remove('hidden');
+    const pct = Math.round((score/30)*100);
+    $('#finalScore').textContent = score; $('#finalPct').textContent = pct;
+    const msg = pct>=90?"Superstar du français ✨": pct>=70?"Très bien ! Continue !": pct>=50?"Pas mal, tu progresses !": "Courage, tu vas y arriver !";
+    $('#finalMsg').textContent = msg + ` (Banque totale: ${TOTAL_BANK} questions)`;
+  }
+}
+
+function resetAll(){ score = 0; scoreThisLevel = 0; qIndex = 0; currentLevel = 1; updateScoreUI(); $('#progress').value = 0; }
+function updateScoreUI(){ const el = document.getElementById('scoreBadge'); if(el) el.textContent = String(score); }
+
+// --- Compte à rebours (3s) ---
+let _countdownState = { id: null, remaining: 0 };
+function showCountdown(seconds, onDone){
+  const overlay = document.getElementById('countdownOverlay');
+  const num = document.getElementById('countdownNum');
+  let s = Math.max(0, Math.floor(Number(seconds)||0));
+  // clear any previous timer
+  if(_countdownState.id){ clearTimeout(_countdownState.id); _countdownState.id = null; }
+
+  // Headless (tests) or missing DOM → no UI
+  if (window.__TEST_HEADLESS__ || !overlay || !num){
+    _countdownState.id = setTimeout(()=>{ _countdownState.id=null; onDone&&onDone(); }, s*1000);
+    return;
+  }
+
+  // Ensure any inline display:none from guards is removed before showing
+  overlay.style.removeProperty('display');
+  overlay.style.pointerEvents = 'auto';
+  overlay.classList.remove('hidden');
+
+  const kickAnim = () => { num.classList.remove('animate'); void num.offsetWidth; num.classList.add('animate'); };
+
+  // Hard failsafe: even if timers stall, finish after expected duration + buffer
+  const initialMs = s*1000;
+  const failsafe = setTimeout(()=>{ hideCountdownOverlay(); _countdownState.id = null; onDone && onDone(); }, Math.max(1200, initialMs + 1500));
+
+  const step = () => {
+    s -= 1;
+    if(s <= 0){
+      clearTimeout(failsafe);
+      hideCountdownOverlay();
+      _countdownState.id = null;
+      onDone && onDone();
+    } else {
+      num.textContent = s;
+      _countdownState.remaining = s;
+      kickAnim();
+      _countdownState.id = setTimeout(step, 1000);
+    }
+  };
+
+  num.textContent = s;
+  _countdownState.remaining = s;
+  kickAnim();
+  if(s <= 0){
+    clearTimeout(failsafe);
+    hideCountdownOverlay();
+    onDone && onDone();
+  } else {
+    _countdownState.id = setTimeout(step, 1000);
+  }
+}
+
+// Hide/cleanup helper used by guards and restart path
+function hideCountdownOverlay(){
+  const overlay = document.getElementById('countdownOverlay');
+  const num = document.getElementById('countdownNum');
+  if(_countdownState.id){ clearTimeout(_countdownState.id); _countdownState.id = null; }
+  if(overlay){ overlay.classList.add('hidden'); overlay.style.display = 'none'; overlay.style.pointerEvents = 'none'; }
+  if(num){ num.classList.remove('animate'); }
+}
+
+// Belt-and-suspenders guard: always hide overlay on load/resume
+function enforceCountdownHidden(){ hideCountdownOverlay(); }
+if(document.readyState !== 'loading') enforceCountdownHidden();
+else document.addEventListener('DOMContentLoaded', enforceCountdownHidden);
+window.addEventListener('pageshow', enforceCountdownHidden);
+
+// --- Autocollant ---
+function buildStickerSVG(level, score){
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg width="300" height="300" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff59d"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </radialGradient>
+    <linearGradient id="rib" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#93c5fd"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-opacity=".3"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)"><path d="M85 240 L110 180 L150 200 L190 180 L215 240 L150 220 Z" fill="url(#rib)"/></g>
+  <circle cx="150" cy="130" r="100" fill="url(#g)" stroke="#f59e0b" stroke-width="6" filter="url(#shadow)"/>
+  <g fill="#fde68a" stroke="#f59e0b" stroke-width="2">
+    <path d="M150 70 l9 18 20 3 -15 14 4 20 -18 -9 -18 9 4 -20 -15 -14 20 -3z"/>
+  </g>
+  <text x="150" y="115" text-anchor="middle" font-size="28" font-family="'Comic Sans MS','Baloo','Fredoka',sans-serif" fill="#1f2937">BRAVO !</text>
+  <text x="150" y="145" text-anchor="middle" font-size="20" font-family="'Baloo','Fredoka',sans-serif" fill="#1f2937">Niveau ${level}</text>
+  <text x="150" y="175" text-anchor="middle" font-size="16" font-family="'Baloo','Fredoka',sans-serif" fill="#1f2937">Score ${score}/10</text>
+</svg>`;
+}
+
+function openPrintWindow(svg){
+  const win = window.open('', 'print', 'width=420,height=480');
+  if(!win) return alert("Active le pop-up pour imprimer l'autocollant.");
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Autocollant</title>
+  <style>html,body{height:100%}body{margin:0;display:grid;place-items:center;height:100vh}@page{size:auto;margin:10mm}</style></head>
+  <body>${svg}<script>window.onload=()=>{setTimeout(()=>{window.print()},300)}<\/script></body></html>`);
+  win.document.close();
+}
+
+function renderLevelSticker(level, score, success){
+  const area = document.getElementById('stickerArea');
+  const preview = document.getElementById('stickerPreview');
+  const msg = area.querySelector('.sticker-msg');
+  if(success){
+    area.classList.remove('hidden'); msg.textContent = '🎁 Tu as gagné un autocollant à imprimer !';
+    const svg = buildStickerSVG(level, score); preview.innerHTML = svg;
+    document.getElementById('btnPrintSticker').onclick = () => openPrintWindow(svg);
+  } else { area.classList.add('hidden'); preview.innerHTML = ''; }
+}
+
+// --- Tap/Click helper for iOS & browsers ---
+function onPress(el, handler){
+  if(!el) return;
+  let fired = false;
+  const wrap = (e)=>{ if(fired) return; fired = true; try{ handler(e); } finally { setTimeout(()=>{fired=false;},0); } };
+  if(window.PointerEvent){ el.addEventListener('pointerup', wrap); }
+  // Fallbacks
+  el.addEventListener('click', wrap);
+  el.addEventListener('touchend', (e)=>{ e.preventDefault(); wrap(e); }, {passive:false});
+}
+
+// --- Événements UI ---
+onPress($('#btnStart'), ()=>{ intro.classList.add('hidden'); final.classList.add('hidden'); levelEnd.classList.add('hidden'); game.classList.remove('hidden'); resetAll(); startLevel(1); });
+onPress($('#btnHow'), ()=>{ alert("Règles:\n1) 10/10 pour passer.\n2) Si tu te trompes, tu recommences au niveau 1.\n3) Gagne un autocollant à chaque niveau parfait !"); });
+onPress($('#btnNext'), nextQuestion);
+onPress($('#btnQuit'), ()=>{ if(confirm('Quitter la partie et revenir à l\'accueil ?')){ game.classList.add('hidden'); final.classList.add('hidden'); levelEnd.classList.add('hidden'); intro.classList.remove('hidden'); resetAll(); } });
+onPress($('#btnLevelContinue'), continueOrFinish);
+onPress($('#btnRestart'), ()=>{ final.classList.add('hidden'); intro.classList.remove('hidden'); });
+
+// --- Self-tests (manual) ---
+function canAdvanceToNextLevel(scoreLv){ return scoreLv === SUCCESS_THRESHOLD; }
+function runQuizSelfTests(){
+  const results=[]; const assert=(c,m)=>{ if(!c){ throw new Error(m);} results.push('✅ '+m); };
+  const prevHeadless = window.__TEST_HEADLESS__; window.__TEST_HEADLESS__ = true;
+  try{
+    assert(Array.isArray(L1) && L1.length>=40,'L1 has ≥ 40 questions');
+    assert(Array.isArray(L2) && L2.length>=40,'L2 has ≥ 40 questions');
+    assert(Array.isArray(L3) && L3.length>=40,'L3 has ≥ 40 questions');
+    assert(TOTAL_BANK>=100,'TOTAL_BANK ≥ 100');
+    const sample = pickTenFrom(L1); assert(sample.length===10,'pickTenFrom returns 10');
+    const uniqueCount = new Set(sample.map(o=>o.q+JSON.stringify(o.options))).size; assert(uniqueCount===10,'sampled questions are unique');
+    assert(SUCCESS_THRESHOLD===10,'Perfect score required to advance');
+    assert(RESTART_MODE==='game','Restart mode is game (restart from level 1)');
+    assert(canAdvanceToNextLevel(10)===true,'canAdvanceToNextLevel(10) ⇒ true');
+    assert(canAdvanceToNextLevel(9)===false,'canAdvanceToNextLevel(9) ⇒ false');
+    const svg = buildStickerSVG(2,10); assert(svg.includes('Niveau 2') && svg.includes('Score 10/10'),'sticker for perfect level includes correct labels');
+    assert(!document.getElementById('btnSkip'),'Skip button removed');
+    // Countdown tests (headless)
+    assert(typeof showCountdown==='function','showCountdown is a function');
+    let restarted=false; showCountdown(0, ()=>{ restarted=true; }); assert(restarted===true,'showCountdown(0) calls onDone immediately in headless mode');
+    // CSS presence
+    const styleText = Array.from(document.querySelectorAll('style')).map(s=>s.textContent||'').join('\n');
+    assert(styleText.includes('@keyframes popIn') && styleText.includes('@keyframes glowPulse'),'countdown animation keyframes exist');
+    const overlayOnLoad = document.getElementById('countdownOverlay');
+    assert(overlayOnLoad && overlayOnLoad.classList.contains('hidden'),'countdown overlay has .hidden at load');
+    assert(styleText.includes('.countdown.hidden'), 'CSS contains .countdown.hidden rule to override display');
+    // Guard tests
+    assert(typeof enforceCountdownHidden==='function','enforceCountdownHidden exists');
+    const overlayElement = document.getElementById('countdownOverlay');
+    overlayElement.classList.remove('hidden'); overlayElement.style.display = 'block'; overlayElement.style.pointerEvents='auto';
+    enforceCountdownHidden();
+    assert(overlayElement.classList.contains('hidden'),'guard re-hides overlay');
+    assert(overlayElement.style.display === 'none','guard sets inline display none');
+    assert(getComputedStyle(overlayElement).pointerEvents === 'none','guard disables pointer events');
+    // Ensure startLevel() also hides overlay regardless of state
+    overlayElement.classList.remove('hidden'); overlayElement.style.display = 'block'; overlayElement.style.pointerEvents='auto';
+    startLevel(1);
+    assert(overlayElement.classList.contains('hidden') && overlayElement.style.display === 'none','startLevel hides countdown overlay');
+    assert(getComputedStyle(overlayElement).pointerEvents === 'none','startLevel disables pointer events on overlay');
+    // onPress helper
+    assert(typeof onPress==='function','onPress helper exists');
+    const tempBtn = document.createElement('button');
+    let presses=0; onPress(tempBtn, ()=>{ presses++; }); tempBtn.click();
+    assert(presses===1,'onPress handles click once');
+
+    console.log('Self-tests passed:', results);
+  }catch(e){ console.error('Self-tests failed:', e); }
+  finally { window.__TEST_HEADLESS__ = prevHeadless; }
+  return results;
+}
+window.runQuizSelfTests = runQuizSelfTests;
+if (window.location.search.includes('test=1')) { runQuizSelfTests(); }
+</script>
+</body>
+</html>
